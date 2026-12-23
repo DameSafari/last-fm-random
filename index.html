@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Album au hasard</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dfe6ee;--ink:#17223b;--soft:#52607a;--field:#fff;--accent:#2f4bd8;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#172033;--ink:#eef2f8;--soft:#a9b4c9;--field:#222d45;--accent:#f2c94c;--on:#172033}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:32px 20px;text-align:center}
+h1{font-size:2.2rem;font-weight:800;line-height:1.1;margin:0 0 24px}
+input,select,button{font:inherit;padding:11px 14px;border-radius:8px;border:1px solid var(--soft);background:var(--field);color:var(--ink);width:100%;margin-top:8px}
+button{background:var(--accent);color:var(--on);border:0;font-weight:800;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+a{color:var(--accent)}
+.stage{width:68%;aspect-ratio:1;margin:12px auto 40px;perspective:900px;position:relative}
+.float,.box{position:absolute;inset:0;transform-style:preserve-3d}
+.sleeve,.back,.edge{position:absolute}
+.sleeve,.back{inset:0;backface-visibility:hidden}
+.sleeve{transform:translateZ(7px);background:var(--field);display:grid;place-items:center;font-size:5rem;color:var(--soft)}
+.sleeve img{width:100%;height:100%;object-fit:cover}
+.back{transform:rotateY(180deg) translateZ(7px);background:var(--accent)}
+.edge{background:#8b93a5}
+.side{top:0;bottom:0;width:14px;left:calc(50% - 7px)}
+.cap{left:0;right:0;height:14px;top:calc(50% - 7px)}
+.go .box{animation:spin .7s cubic-bezier(.2,.7,.2,1)}
+@keyframes spin{from{transform:rotateY(-360deg) scale(.4)}to{transform:rotateY(0) scale(1)}}
+h2{margin:0;font-size:1.5rem;line-height:1.2}
+p{margin:6px 0;color:var(--soft)}
+details{margin-top:28px;text-align:left}
+summary{cursor:pointer}
+[hidden]{display:none}
+#bulk{list-style:none;padding:0;margin:0 0 20px;display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left;font-size:.9rem;line-height:1.3}
+#bulk a{color:var(--ink);text-decoration:none;display:block;overflow-wrap:anywhere}
+#bulk img,#bulk i{width:100%;aspect-ratio:1;object-fit:cover;display:grid;place-items:center;background:var(--field);font-size:2rem;border-radius:4px}
+#bulk span{display:block;color:var(--soft)}
+.check{display:block;margin-top:12px;text-align:left}
+.check input{width:auto;margin:0 6px 0 0}
+.modes{display:flex;gap:6px;margin-bottom:12px}
+.modes button{background:var(--field);color:var(--ink);border:1px solid var(--soft)}
+.modes button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.sub{justify-content:center}
+.sub button{width:auto;margin:0;padding:6px 16px;font-size:.85rem;border-radius:99px}
+fieldset{border:0;padding:0;margin:0 0 8px}
+legend{font-weight:800;padding:0}
+.nums{display:flex;gap:12px}
+.nums label{flex:1;min-width:0;text-align:left;font-size:.9rem;color:var(--soft)}
+.range{position:relative;height:36px;margin-top:8px}
+.track{position:absolute;left:11px;right:11px;top:15px;height:6px;border-radius:3px;background:var(--field)}
+#fill{position:absolute;top:0;bottom:0;background:var(--accent)}
+.range input{position:absolute;left:0;top:0;width:100%;height:36px;margin:0;padding:0;border:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.range input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:22px;height:22px;border-radius:50%;background:var(--accent);border:3px solid var(--field);cursor:grab}
+.range input::-moz-range-thumb{pointer-events:auto;width:16px;height:16px;border-radius:50%;background:var(--accent);border:3px solid var(--field);cursor:grab}
+.range input:focus-visible::-webkit-slider-thumb{outline:2px solid var(--ink)}
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#presets button{margin:0;padding:8px;font-size:.85rem;font-weight:400;background:var(--field);color:var(--ink);border:1px solid var(--soft)}
+#presets button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+@media(prefers-reduced-motion:reduce){.go *{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Qu’est-ce qu’on écoute ?</h1>
+<div id="result" hidden>
+  <div class="stage" id="stage"><div class="float"><div class="box">
+    <div class="sleeve" id="sleeve"></div><div class="back"></div>
+    <div class="edge side" style="transform:translateX(calc(var(--w)/-2)) rotateY(-90deg)"></div>
+    <div class="edge side" style="transform:translateX(calc(var(--w)/2)) rotateY(90deg)"></div>
+    <div class="edge cap" style="transform:translateY(calc(var(--w)/-2)) rotateX(90deg)"></div>
+    <div class="edge cap" style="transform:translateY(calc(var(--w)/2)) rotateX(-90deg)"></div>
+  </div></div></div>
+  <h2 id="name"></h2><p id="artist"></p><p id="plays"></p>
+  <a id="link" target="_blank" rel="noopener">Voir sur Last.fm</a>
+</div>
+<div class="modes">
+  <button type="button" id="mAlbums" aria-pressed="true">Albums</button>
+  <button type="button" id="mArtists" aria-pressed="false">Artistes</button>
+</div>
+<div class="modes sub" id="sub">
+  <button type="button" id="mOne" aria-pressed="true">Un album</button>
+  <button type="button" id="mBulk" aria-pressed="false">Bulk</button>
+</div>
+<ul id="bulk" hidden></ul>
+<fieldset>
+  <legend>Nombre de scrobbles</legend>
+  <div class="nums">
+    <label>Minimum<input id="lo" type="number" min="1" inputmode="numeric"></label>
+    <label>Maximum<input id="hi" type="number" min="1" inputmode="numeric"></label>
+  </div>
+  <div class="range"><div class="track"><div id="fill"></div></div>
+    <input id="rlo" type="range" min="0" max="1000" aria-label="Minimum de scrobbles">
+    <input id="rhi" type="range" min="0" max="1000" aria-label="Maximum de scrobbles">
+  </div>
+  <div id="presets"></div>
+  <label class="check"><input type="checkbox" id="redo"> Redécouvertes (pas écoutés depuis un an)</label>
+  <p id="count"></p>
+</fieldset>
+<button id="draw">Tirer un album</button>
+<p id="status" role="status"></p>
+<details id="histbox">
+  <summary>Derniers tirages</summary>
+  <ol id="hist"></ol>
+</details>
+<details id="settings">
+  <summary>Mon compte</summary>
+  <input id="user" placeholder="Nom d’utilisateur Last.fm" aria-label="Nom d’utilisateur">
+  <input id="key" type="password" placeholder="Clé API" aria-label="Clé API">
+  <p><a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">Créer une clé API (gratuit)</a></p>
+  <button id="save">Charger ma bibliothèque</button>
+</details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let albums=store.get('albums')||[],artists=store.get('artists')||[],mode='albums';
+const items=()=>mode==='artists'?artists:albums;
+$('user').value=store.get('user')||'';
+$('key').value=store.get('key')||'';
+if(albums.length)$('status').textContent=albums.length+' albums prêts';else $('settings').open=true;
+
+async function load(){
+  const user=$('user').value.trim(),key=$('key').value.trim();
+  if(!user||!key){$('settings').open=true;$('status').textContent='Indique ton nom d’utilisateur et ta clé API.';return}
+  $('draw').disabled=$('save').disabled=true;
+  try{
+    const fetchAll=async(type,label,period='overall')=>{
+      let all=[],page=1,pages=1;
+      do{
+        const q=new URLSearchParams({method:'user.gettop'+type,user,api_key:key,period,limit:500,page,format:'json'});
+        const data=await (await fetch('https://ws.audioscrobbler.com/2.0/?'+q)).json();
+        if(data.error)throw new Error(data.message);
+        const top=data['top'+type];
+        pages=+top['@attr'].totalPages;
+        all.push(...top[type.slice(0,-1)].map(a=>({n:a.name,a:a.artist?.name,p:+a.playcount,u:a.url,i:a.image.at(-1)['#text']})));
+        $('status').textContent='Chargement des '+label+' : page '+page+' sur '+pages;
+        page++;
+      }while(page<=pages);
+      return all;
+    };
+    const all=await fetchAll('albums','albums'),arts=await fetchAll('artists','artistes');
+    // r = 1 si écouté au cours des 12 derniers mois
+    const mark=async(list,type,label)=>{
+      const recent=new Set((await fetchAll(type,label+' de l’année','12month')).map(id));
+      list.forEach(x=>x.r=recent.has(id(x))?1:0);
+    };
+    await mark(all,'albums','albums');await mark(arts,'artists','artistes');
+    albums=all;artists=arts;
+    rescale();
+    store.set('albums',all);store.set('artists',arts);store.set('user',user);store.set('key',key);
+    $('settings').open=false;
+    $('status').textContent=all.length+' albums et '+arts.length+' artistes prêts';
+  }catch(e){$('status').textContent='Chargement impossible : '+e.message}
+  $('draw').disabled=$('save').disabled=false;
+}
+
+let lo=1,hi=Infinity,maxPlays=100;
+const presets=[['Toute la bibliothèque',1,Infinity],['Préférés (plus de 100)',101,Infinity],['Bien connus (plus de 50)',51,Infinity],['Écoutés (plus de 10)',11,Infinity],['Sauf les préférés (100 max.)',1,100],['Presque préférés (51 à 100)',51,100],['Presque connus (11 à 50)',11,50]];
+// échelle courbe : plus de précision sur les petites valeurs
+const toPos=v=>Math.round(1000*Math.cbrt((Math.min(v,maxPlays)-1)/(maxPlays-1)));
+const toVal=x=>Math.round(1+(maxPlays-1)*(x/1000)**3);
+const id=x=>JSON.stringify([x.a||'',x.n]);
+const pool=()=>items().filter(a=>a.p>=lo&&a.p<=hi&&(!$('redo').checked||a.r===0));
+let history=store.get('history')||[];
+function showHist(){
+  $('hist').replaceChildren(...history.map(h=>{const li=document.createElement('li'),l=document.createElement('a');l.href=h.u;l.target='_blank';l.rel='noopener';l.textContent=h.a?h.n+', '+h.a:h.n;li.append(l);return li}));
+}
+showHist();
+$('redo').onchange=()=>{
+  show();
+  if($('redo').checked&&items().length&&items()[0].r===undefined){$('status').textContent='Recharge ta bibliothèque pour activer les redécouvertes.';$('settings').open=true}
+};
+function show(){
+  $('lo').value=lo;$('hi').value=hi===Infinity?'':hi;$('hi').placeholder='Sans limite';
+  const a=toPos(lo),b=toPos(hi);
+  $('rlo').value=a;$('rhi').value=b;
+  $('rlo').style.zIndex=a>500?2:0;$('rhi').style.zIndex=1;
+  $('fill').style.left=a/10+'%';$('fill').style.right=100-b/10+'%';
+  [...$('presets').children].forEach((el,i)=>el.setAttribute('aria-pressed',presets[i][1]===lo&&presets[i][2]===hi));
+  $('count').textContent=items().length?pool().length+(mode==='artists'?' artistes':' albums')+' dans la sélection':'';
+}
+function rescale(){maxPlays=items().reduce((m,a)=>Math.max(m,a.p),101);show()}
+for(const [label,a,b] of presets){
+  const el=document.createElement('button');el.type='button';el.textContent=label;
+  el.onclick=()=>{lo=a;hi=b;show()};$('presets').append(el);
+}
+$('rlo').oninput=e=>{lo=Math.min(toVal(+e.target.value),hi,maxPlays);show()};
+$('rhi').oninput=e=>{const x=+e.target.value;hi=x>=1000?Infinity:Math.max(toVal(x),lo);show()};
+$('lo').onchange=e=>{lo=Math.max(1,Math.round(+e.target.value)||1);if(hi<lo)hi=lo;show()};
+$('hi').onchange=e=>{const v=Math.round(+e.target.value);hi=v>0?v:Infinity;if(lo>hi)lo=hi;show()};
+rescale();
+
+const label=()=>({albums:'Tirer un album',artists:'Tirer un artiste',bulk:'Tirer 10 albums'})[mode];
+function remember(drawn){
+  const ids=new Set(drawn.map(id));
+  history=[...drawn.map(a=>({n:a.n,a:a.a||'',u:a.u})),...history.filter(h=>!ids.has(id(h)))].slice(0,30);
+  store.set('history',history);showHist();
+}
+function drawBulk(list){
+  const seen=new Set(history.map(id));
+  const mix=l=>l.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  // d'abord les albums pas tirés récemment
+  const drawn=[...mix(list.filter(x=>!seen.has(id(x)))),...mix(list.filter(x=>seen.has(id(x))))].slice(0,10);
+  $('bulk').replaceChildren(...drawn.map(a=>{
+    const li=document.createElement('li'),l=document.createElement('a'),c=document.createElement(a.i?'img':'i'),n=document.createElement('b'),w=document.createElement('span');
+    if(a.i){c.src=a.i;c.alt=''}else c.textContent='♪';
+    l.href=a.u;l.target='_blank';l.rel='noopener';n.textContent=a.n;w.textContent=a.a;
+    l.append(c,n,w);li.append(l);return li;
+  }));
+  $('bulk').hidden=false;
+  $('draw').textContent='Tirer 10 autres albums';
+  remember(drawn);
+}
+function draw(){
+  const list=pool();
+  if(!list.length){$('status').textContent=albums.length?'Rien dans cette fourchette.':'Recharge ta bibliothèque dans « Mon compte ».';if(!items().length)$('settings').open=true;return}
+  $('status').textContent='';
+  if(mode==='bulk')return drawBulk(list);
+  const seen=new Set(history.map(id));
+  let fresh=list.filter(x=>!seen.has(id(x)));
+  // petite sélection épuisée : on évite au moins le dernier tirage
+  if(!fresh.length)fresh=list.filter(x=>!history[0]||id(x)!==id(history[0]));
+  if(!fresh.length)fresh=list;
+  const a=fresh[Math.floor(Math.random()*fresh.length)];
+  remember([a]);
+  $('result').hidden=false;
+  const st=$('stage');st.classList.remove('go');
+  st.style.setProperty('--w',st.offsetWidth+'px');
+  void st.offsetWidth; // relance l'animation
+  st.classList.add('go');
+  const cover=mode!=='artists'?a.i:albums.find(x=>x.a===a.n&&x.i)?.i;
+  if(cover){const img=new Image();img.src=cover;img.alt='Pochette';$('sleeve').replaceChildren(img)}else $('sleeve').textContent='♪';
+  $('name').textContent=a.n;$('artist').textContent=a.a||'';
+  $('plays').textContent=a.p+' scrobbles';$('link').href=a.u;
+  $('draw').textContent=mode==='albums'?'Tirer un autre album':'Tirer un autre artiste';
+}
+function setMode(m){
+  mode=m;
+  $('mAlbums').setAttribute('aria-pressed',m!=='artists');
+  $('mOne').setAttribute('aria-pressed',m==='albums');
+  $('sub').hidden=m==='artists';
+  $('mArtists').setAttribute('aria-pressed',m==='artists');
+  $('mBulk').setAttribute('aria-pressed',m==='bulk');
+  $('draw').textContent=label();
+  $('bulk').hidden=true;
+  $('result').hidden=true;
+  $('status').textContent=items().length?'':'Recharge ta bibliothèque dans « Mon compte ».';
+  if(!items().length)$('settings').open=true;
+  rescale();
+}
+$('mAlbums').onclick=()=>{if(mode==='artists')setMode('albums')};
+$('mOne').onclick=()=>setMode('albums');
+$('mArtists').onclick=()=>setMode('artists');
+$('mBulk').onclick=()=>setMode('bulk');
+$('draw').onclick=draw;
+$('save').onclick=load;
+</script>
+</body>
+</html>

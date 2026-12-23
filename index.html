@@ -59,11 +59,46 @@ legend{font-weight:800;padding:0}
 #presets button{margin:0;padding:8px;font-size:.85rem;font-weight:400;background:var(--field);color:var(--ink);border:1px solid var(--soft)}
 #presets button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 @media(prefers-reduced-motion:reduce){.go *{animation:none!important}}
+body{background:color-mix(in srgb,var(--tint,var(--bg)) 28%,var(--bg));transition:background .6s;min-height:100vh}
+main{padding:20px 20px 130px}
+header{display:flex;gap:8px;align-items:center;margin-bottom:16px;text-align:left}
+h1{flex:1;margin:0;font-size:1.7rem}
+.icon{width:44px;height:44px;margin:0;padding:0;border-radius:50%;background:var(--field);color:var(--ink);font-size:1.3rem}
+#histbox,#settings{margin:0 0 16px}
+#histbox>summary,#settings>summary{display:none}
+#filters{margin:0;background:var(--field);border-radius:8px;padding:10px 14px}
+#filters fieldset{margin-top:12px}
+#filters .track{background:var(--bg)}
+legend{position:absolute;opacity:0}
+#presets{display:flex;flex-wrap:wrap}
+#presets button{width:auto;border-radius:99px;padding:5px 12px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:4px 20px calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
+.bar button,.bar p{display:block;max-width:420px;margin:4px auto}
+#bulk{grid-template-columns:repeat(3,1fr);gap:4px}
+#bulk button{margin:0;padding:0;border:0;border-radius:0;background:var(--field);color:var(--ink);aspect-ratio:1;display:block}
+#bulk img{border-radius:0}
+#bulk button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:-3px}
+@media(min-width:600px){#bulk{grid-template-columns:repeat(5,1fr)}}
+@media(min-width:820px){main{max-width:920px}.cols{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:start}}
 </style>
 </head>
 <body>
 <main>
-<h1>Qu’est-ce qu’on écoute ?</h1>
+<header><h1>Qu’est-ce qu’on écoute ?</h1>
+<button type="button" class="icon" id="bHist" aria-label="Derniers tirages" title="Derniers tirages">↺</button>
+<button type="button" class="icon" id="bSet" aria-label="Mon compte" title="Mon compte">⚙</button></header>
+<details id="histbox">
+  <summary>Derniers tirages</summary>
+  <ol id="hist"></ol>
+</details>
+<details id="settings">
+  <summary>Mon compte</summary>
+  <input id="user" placeholder="Nom d’utilisateur Last.fm" aria-label="Nom d’utilisateur">
+  <input id="key" type="password" placeholder="Clé API" aria-label="Clé API">
+  <p><a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">Créer une clé API (gratuit)</a></p>
+  <button id="save">Charger ma bibliothèque</button>
+</details>
+<div class="cols"><section>
 <div id="result" hidden>
   <div class="stage" id="stage"><div class="float"><div class="box">
     <div class="sleeve" id="sleeve"></div><div class="back"></div>
@@ -75,6 +110,9 @@ legend{font-weight:800;padding:0}
   <h2 id="name"></h2><p id="artist"></p><p id="plays"></p>
   <a id="link" target="_blank" rel="noopener">Voir sur Last.fm</a>
 </div>
+<ul id="bulk" hidden></ul>
+<p id="tip" aria-live="polite"></p>
+</section><section>
 <div class="modes">
   <button type="button" id="mAlbums" aria-pressed="true">Albums</button>
   <button type="button" id="mArtists" aria-pressed="false">Artistes</button>
@@ -83,7 +121,8 @@ legend{font-weight:800;padding:0}
   <button type="button" id="mOne" aria-pressed="true">Un album</button>
   <button type="button" id="mBulk" aria-pressed="false">Bulk</button>
 </div>
-<ul id="bulk" hidden></ul>
+<details id="filters">
+<summary id="sum">Filtres</summary>
 <fieldset>
   <legend>Nombre de scrobbles</legend>
   <div class="nums">
@@ -96,21 +135,16 @@ legend{font-weight:800;padding:0}
   </div>
   <div id="presets"></div>
   <label class="check"><input type="checkbox" id="redo"> Redécouvertes (pas écoutés depuis un an)</label>
+  <label class="check"><input type="checkbox" id="year"> Écoutés cette année (12 derniers mois)</label>
   <p id="count"></p>
 </fieldset>
+</details>
+</section></div>
+<div class="bar">
 <button id="draw">Tirer un album</button>
 <p id="status" role="status"></p>
-<details id="histbox">
-  <summary>Derniers tirages</summary>
-  <ol id="hist"></ol>
-</details>
-<details id="settings">
-  <summary>Mon compte</summary>
-  <input id="user" placeholder="Nom d’utilisateur Last.fm" aria-label="Nom d’utilisateur">
-  <input id="key" type="password" placeholder="Clé API" aria-label="Clé API">
-  <p><a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">Créer une clé API (gratuit)</a></p>
-  <button id="save">Charger ma bibliothèque</button>
-</details>
+</div>
+
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -157,20 +191,22 @@ async function load(){
 }
 
 let lo=1,hi=Infinity,maxPlays=100;
-const presets=[['Toute la bibliothèque',1,Infinity],['Préférés (plus de 100)',101,Infinity],['Bien connus (plus de 50)',51,Infinity],['Écoutés (plus de 10)',11,Infinity],['Sauf les préférés (100 max.)',1,100],['Presque préférés (51 à 100)',51,100],['Presque connus (11 à 50)',11,50]];
+const presets=[['Tout',1,Infinity],['Préférés',101,Infinity],['Bien connus',51,Infinity],['Écoutés',11,Infinity],['Hors préférés',1,100],['51–100',51,100],['11–50',11,50]];
 // échelle courbe : plus de précision sur les petites valeurs
 const toPos=v=>Math.round(1000*Math.cbrt((Math.min(v,maxPlays)-1)/(maxPlays-1)));
 const toVal=x=>Math.round(1+(maxPlays-1)*(x/1000)**3);
 const id=x=>JSON.stringify([x.a||'',x.n]);
-const pool=()=>items().filter(a=>a.p>=lo&&a.p<=hi&&(!$('redo').checked||a.r===0));
+const pool=()=>items().filter(a=>a.p>=lo&&a.p<=hi&&(!$('redo').checked||a.r===0)&&(!$('year').checked||a.r===1));
 let history=store.get('history')||[];
 function showHist(){
   $('hist').replaceChildren(...history.map(h=>{const li=document.createElement('li'),l=document.createElement('a');l.href=h.u;l.target='_blank';l.rel='noopener';l.textContent=h.a?h.n+', '+h.a:h.n;li.append(l);return li}));
 }
 showHist();
-$('redo').onchange=()=>{
+$('redo').onchange=$('year').onchange=e=>{
+  // les deux cases s’excluent
+  if(e.target.checked)$(e.target===$('redo')?'year':'redo').checked=false;
   show();
-  if($('redo').checked&&items().length&&items()[0].r===undefined){$('status').textContent='Recharge ta bibliothèque pour activer les redécouvertes.';$('settings').open=true}
+  if(e.target.checked&&items().length&&items()[0].r===undefined){$('status').textContent='Recharge ta bibliothèque pour activer ce filtre.';$('settings').open=true}
 };
 function show(){
   $('lo').value=lo;$('hi').value=hi===Infinity?'':hi;$('hi').placeholder='Sans limite';
@@ -179,7 +215,13 @@ function show(){
   $('rlo').style.zIndex=a>500?2:0;$('rhi').style.zIndex=1;
   $('fill').style.left=a/10+'%';$('fill').style.right=100-b/10+'%';
   [...$('presets').children].forEach((el,i)=>el.setAttribute('aria-pressed',presets[i][1]===lo&&presets[i][2]===hi));
+  summary();
   $('count').textContent=items().length?pool().length+(mode==='artists'?' artistes':' albums')+' dans la sélection':'';
+}
+function summary(){
+  const r=hi===Infinity?(lo>1?lo+' scrobbles et plus':'Tous les scrobbles'):lo+' à '+hi+' scrobbles';
+  const f=$('redo').checked?', redécouvertes':$('year').checked?', cette année':'';
+  $('sum').textContent='Filtres : '+r+f+(items().length?' ('+pool().length+')':'');
 }
 function rescale(){maxPlays=items().reduce((m,a)=>Math.max(m,a.p),101);show()}
 for(const [label,a,b] of presets){
@@ -198,18 +240,40 @@ function remember(drawn){
   history=[...drawn.map(a=>({n:a.n,a:a.a||'',u:a.u})),...history.filter(h=>!ids.has(id(h)))].slice(0,30);
   store.set('history',history);showHist();
 }
+let tintFor='';
+function tint(url){
+  tintFor=url||'';
+  const set=c=>document.documentElement.style.setProperty('--tint',c);
+  if(!url){if(document.documentElement)set('var(--bg)');return}
+  const img=new Image();img.crossOrigin='anonymous';
+  img.onload=()=>{try{
+    if(tintFor!==url)return;
+    const c=document.createElement('canvas');c.width=c.height=1;
+    const x=c.getContext('2d');x.drawImage(img,0,0,1,1);
+    set('rgb('+x.getImageData(0,0,1,1).data.slice(0,3).join(',')+')');
+  }catch{set('var(--bg)')}};
+  img.src=url+'?tint';
+}
 function drawBulk(list){
   const seen=new Set(history.map(id));
   const mix=l=>l.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   // d'abord les albums pas tirés récemment
   const drawn=[...mix(list.filter(x=>!seen.has(id(x)))),...mix(list.filter(x=>seen.has(id(x))))].slice(0,10);
-  $('bulk').replaceChildren(...drawn.map(a=>{
-    const li=document.createElement('li'),l=document.createElement('a'),c=document.createElement(a.i?'img':'i'),n=document.createElement('b'),w=document.createElement('span');
+  $('tip').textContent='Touche une pochette pour voir son titre.';
+  const cells=drawn.map(a=>{
+    const li=document.createElement('li'),b=document.createElement('button'),c=document.createElement(a.i?'img':'i');
     if(a.i){c.src=a.i;c.alt=''}else c.textContent='♪';
-    l.href=a.u;l.target='_blank';l.rel='noopener';n.textContent=a.n;w.textContent=a.a;
-    l.append(c,n,w);li.append(l);return li;
-  }));
+    b.type='button';b.setAttribute('aria-label',a.n+', '+a.a);
+    b.onclick=()=>{
+      cells.forEach(x=>x.firstChild.setAttribute('aria-pressed',x===li));
+      const l=document.createElement('a');l.href=a.u;l.target='_blank';l.rel='noopener';l.textContent=a.n+', '+a.a;
+      $('tip').replaceChildren(l);tint(a.i);
+    };
+    b.append(c);li.append(b);return li;
+  });
+  $('bulk').replaceChildren(...cells);
   $('bulk').hidden=false;
+  tint();
   $('draw').textContent='Tirer 10 autres albums';
   remember(drawn);
 }
@@ -232,6 +296,7 @@ function draw(){
   st.classList.add('go');
   const cover=mode!=='artists'?a.i:albums.find(x=>x.a===a.n&&x.i)?.i;
   if(cover){const img=new Image();img.src=cover;img.alt='Pochette';$('sleeve').replaceChildren(img)}else $('sleeve').textContent='♪';
+  tint(cover);
   $('name').textContent=a.n;$('artist').textContent=a.a||'';
   $('plays').textContent=a.p+' scrobbles';$('link').href=a.u;
   $('draw').textContent=mode==='albums'?'Tirer un autre album':'Tirer un autre artiste';
@@ -245,6 +310,7 @@ function setMode(m){
   $('mBulk').setAttribute('aria-pressed',m==='bulk');
   $('draw').textContent=label();
   $('bulk').hidden=true;
+  $('tip').textContent='';tint();
   $('result').hidden=true;
   $('status').textContent=items().length?'':'Recharge ta bibliothèque dans « Mon compte ».';
   if(!items().length)$('settings').open=true;
@@ -255,6 +321,9 @@ $('mOne').onclick=()=>setMode('albums');
 $('mArtists').onclick=()=>setMode('artists');
 $('mBulk').onclick=()=>setMode('bulk');
 $('draw').onclick=draw;
+const panel=(a,b)=>()=>{$(a).open=!$(a).open;$(b).open=false;scrollTo(0,0)};
+$('bHist').onclick=panel('histbox','settings');
+$('bSet').onclick=panel('settings','histbox');
 $('save').onclick=load;
 </script>
 </body>
